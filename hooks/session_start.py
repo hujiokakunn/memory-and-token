@@ -112,7 +112,8 @@ def main() -> int:
         except (Exception, SystemExit) as e:  # noqa: BLE001  argparse の SystemExit も索引を消させない
             tail = [f"⚠ token-budget 失敗: {type(e).__name__}: {plain(str(e))}"]
         if idx.exists():
-            text = idx.read_text(encoding="utf-8-sig", errors="replace")
+            with idx.open(encoding="utf-8-sig", errors="replace") as stream:
+                text = stream.read(INDEX_LIMIT + 1)
             # 同期フォルダ経由で他者が書き換えうる。終端の区切りを推測できないよう乱数を入れる
             tag = secrets.token_hex(4)
             opening = (f"{NL}### 記憶の索引（{idx}）{NL}"

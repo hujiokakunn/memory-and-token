@@ -1,12 +1,18 @@
 # harness — Claude Code 用 記憶・トークン効率ハーネス
 
 置いて1コマンドで使い始められる、**記憶の層設計**と**トークン節約**のハーネス。
-依存は Python 3.9+ の標準ライブラリだけ（SQLite FTS5 trigram で日本語も検索可。非対応環境は LIKE 検索へ自動縮退）。
+記憶・予算・実験の基本機能の依存は Python 3.9+ の標準ライブラリだけ（SQLite FTS5 trigram で日本語も検索可。非対応環境は LIKE 検索へ自動縮退）。
 
 | ハーネス | できること | 規約 | 道具 |
 |---|---|---|---|
 | 記憶 | 知見を正しい層へ1ファイル1事実で書き、必要時だけ検索で引く | [memory/AGENTS.md](memory/AGENTS.md) | `bin/memory.py` |
 | トークン | 常時読込の総量を測り（静的推定＋起動時の実測）、予算超過・急増を警告。読む量/往復/書く量の規約 | [token/AGENTS.md](token/AGENTS.md) | `bin/token_budget.py` |
+
+## pstack と自律実験
+
+[AI 用の入口と実行例](STACK.md) から、並列比較、整数パラメータの自動探索、設計、調査、実装、検証、運用へ進めます。ENTRY.md の参照で利用でき、全手順を起動時には読みません。Claude Code でスラッシュコマンドも使う場合は、このフォルダで `claude --plugin-dir ./pstack` を起動し、[Claude Code 対応表](pstack/docs/harness/claude-code.md) に従ってください。公式版との二重登録は避けてください。
+
+Lauren Tan の [pstack 0.15.51](https://github.com/cursor/plugins/tree/ff7fef59d8ac8536d08708e1478b23a7877165bb/pstack) を [MIT ライセンス](pstack/LICENSE) で同梱。上流 pstack 一式に同コミットの harness/pstack/claude-code/.claude-plugin を追加。60スキル（原則24件を含む）、22手順、2エージェント、Benny の3スキルを収録。Cursor Automations、外部サービス、各種モデル、ブラウザ、形式検証器、Node 等は手順に応じて別途必要です。install.py はこれらを導入しません。
 
 ## 導入手順（Windows・買ったばかりのPCから）
 
@@ -188,7 +194,7 @@ git archive -o ..\harness.zip HEAD
 
 ## 使い方
 
-実装・修正・性能改善では [自律検証の手順](RUN.md) を AI が必要時に読みます。既存利用者は ENTRY.md の参照先も更新してください。検索の --top は既定5件、最大20件です。空白だけの検索は拒否します。
+実装・修正・性能改善では [自律検証の手順](RUN.md) を AI が必要時に読みます。既存利用者は ENTRY.md の参照先も更新してください。検索の --brief は本文抜粋を省き、パス・説明・期限等を残します。通常表示も各抜粋240字、結果行は合計4000字までです。検索の --top は既定5件、最大20件です。空白だけの検索は拒否します。
 
 ```powershell
 py bin\memory.py add prefer-japanese --type feedback --description "全出力を日本語にする" --global

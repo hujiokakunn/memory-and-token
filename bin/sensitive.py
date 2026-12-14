@@ -68,6 +68,8 @@ def find_emails(text: str) -> list:
     hits = set()
     for w in _windows(text):
         if "@" in w:
+            # GitHub SSH remotes contain a user and host, not a personal address.
+            w = re.sub(r'(?<![\w.+-])git@github[.]com(?=:|/)', '', w)
             hits.update(m for m in EMAIL_RE.findall(w) if not _ALLOWED_EMAIL.fullmatch(m))
     return sorted(hits)
 
