@@ -688,7 +688,7 @@ class InstructionsLoadedTest(unittest.TestCase):
                 {"session_id": "s", "file_path": str(extra), "load_reason": "session_start", "bytes": 1,
                  "cwd": str(proj.resolve())}) + "\n", encoding="utf-8")
             buf = io.StringIO()
-            with mock.patch.dict(os.environ, {"HARNESS_STATE_DIR": str(st)}), \
+            with mock.patch.object(token_budget, "state_dir", return_value=st), \
                     mock.patch("pathlib.Path.home", return_value=Path(d) / "home"), redirect_stdout(buf):
                 token_budget.main(["--quiet", "--cwd", str(proj)])
             self.assertIn("推定から漏れた", buf.getvalue())
@@ -709,7 +709,7 @@ class InstructionsLoadedTest(unittest.TestCase):
             (st / "instructions-loaded.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows) + "壊れた行\n",
                                                           encoding="utf-8")
             buf = io.StringIO()
-            with mock.patch.dict(os.environ, {"HARNESS_STATE_DIR": str(st)}), \
+            with mock.patch.object(token_budget, "state_dir", return_value=st), \
                     mock.patch("pathlib.Path.home", return_value=Path(d) / "home"), redirect_stdout(buf):
                 self.assertEqual(token_budget.main(["--quiet", "--cwd", str(proj)]), 0)
             lines = buf.getvalue().splitlines()
