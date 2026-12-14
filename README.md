@@ -188,6 +188,8 @@ git archive -o ..\harness.zip HEAD
 
 ## 使い方
 
+実装・修正・性能改善では [自律検証の手順](RUN.md) を AI が必要時に読みます。既存利用者は ENTRY.md の参照先も更新してください。検索の --top は既定5件、最大20件です。空白だけの検索は拒否します。
+
 ```powershell
 py bin\memory.py add prefer-japanese --type feedback --description "全出力を日本語にする" --global
 py bin\memory.py search "日本語" --type feedback
