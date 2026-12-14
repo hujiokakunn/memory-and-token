@@ -1,0 +1,68 @@
+{
+  "version": "1.1.0",
+  "python": "3.9+",
+  "agents": {
+    "claude": {
+      "signals": [
+        "CLAUDECODE",
+        "CLAUDE_CODE_ENTRYPOINT"
+      ],
+      "file": "CLAUDE.md",
+      "hooks": true
+    },
+    "codex": {
+      "signals": [
+        "CODEX_THREAD_ID",
+        "CODEX_CI"
+      ],
+      "file": "AGENTS.md",
+      "home": [
+        ".codex/AGENTS.md",
+        ".codex/AGENTS.override.md"
+      ],
+      "project": [
+        "AGENTS.md",
+        "AGENTS.override.md"
+      ]
+    },
+    "gemini": {
+      "signals": [
+        "GEMINI_CLI"
+      ],
+      "file": "GEMINI.md",
+      "home": [
+        ".gemini/GEMINI.md"
+      ],
+      "project": [
+        "GEMINI.md"
+      ]
+    },
+    "cursor": {
+      "signals": [
+        "CURSOR_TRACE_ID",
+        "CURSOR_AGENT"
+      ],
+      "file": ".cursor/rules/memory-and-token.mdc",
+      "home": [],
+      "project": [
+        "AGENTS.md",
+        ".cursorrules"
+      ]
+    }
+  },
+  "commands": {
+    "bootstrap": "plan/apply/rollback project instructions",
+    "doctor": "inspect agent integration",
+    "selftest": "isolated cross-process tests",
+    "memory": "init/add/search/build/lint/sync",
+    "token_budget": "estimate bytes by agent",
+    "prove": "verify fixed success evidence",
+    "experiment": "compare or tune",
+    "improve": "review failures and promote verified lessons"
+  },
+  "pstack": {
+    "entry": "STACK.md",
+    "skills": "pstack/skills/*/SKILL.md",
+    "requires": "host-specific tools"
+  }
+}

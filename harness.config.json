@@ -1,6 +1,7 @@
 {
   "memory_dir": "~/.claude-harness/memory",
   "state_dir": "~/.claude-harness/state",
+  "agent_budgets": {"codex": 32768},
   "budget_bytes": 120000,
   "growth_warn_ratio": 0.10,
   "max_lines_per_file": 200,

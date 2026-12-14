@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import os
 import re
 import sqlite3
 import tempfile
@@ -54,7 +55,8 @@ def iter_notes(root: Path):
     for p in sorted(root.rglob("*.md")):
         if p.name == "MEMORY.md" or any(part.startswith(".") for part in p.relative_to(root).parts):
             continue
-        yield p
+        if p.is_file() and p.resolve() == root.resolve() / p.relative_to(root):
+            yield p
 
 
 # ---------- index ----------
@@ -63,7 +65,7 @@ def db_path() -> Path:
 
 
 def fingerprint(root: Path) -> str:
-    """記憶フォルダの状態（パス・更新時刻・サイズの全組）。
+    """記憶フォルダの状態（パス・更新時刻・サイズ・本文ハッシュ）。
 
     「最新の更新時刻 > 索引の時刻」だけでは、削除したノートが残り、元の時刻を保ったまま
     同期で届いたノート（Drive等）が永久に索引へ入らない。集合全体の指紋で比べる。
@@ -73,6 +75,7 @@ def fingerprint(root: Path) -> str:
     for p in iter_notes(root):
         st = p.stat()
         h.update(f"{p.relative_to(root).as_posix()}\0{st.st_mtime_ns}\0{st.st_size}\n".encode("utf-8"))
+        h.update(hashlib.sha256(p.read_bytes()).digest())
     return h.hexdigest()
 
 
@@ -164,8 +167,10 @@ def search(root: Path, query: str, type_: str | None, agent: str | None, top: in
         where, args = [], []
         if type_:
             where.append("type = ?"); args.append(type_)
-        if agent:
-            where.append("agent = ?"); args.append(agent)
+        if not agent:
+            where.append("path NOT LIKE 'agents/%'")
+        where.append("agent = ?")
+        args.append(agent or "")
         terms = [t for t in query.split() if t]
         # trigram は3文字未満の語を引けないので、その場合は LIKE を使う
         if fts and terms and all(len(t) >= 3 for t in terms):
@@ -186,6 +191,49 @@ def search(root: Path, query: str, type_: str | None, agent: str | None, top: in
 
 
 # ---------- lint ----------
+GLOBAL_ROW = re.compile(r"^- \[([a-z0-9-]+)\]\(\1\.md\) — [^\r\n]*", re.M)
+
+
+def refresh(root, text):
+    """Refresh only generated global lines; preserve free-form index text."""
+    seen = set()
+
+    def row(match):
+        name = match[1]
+        path = root / (name + ".md")
+        if not path.is_file():
+            return match[0]
+        if path.is_symlink() or name in seen:
+            return ""
+        seen.add(name)
+        with path.open(encoding="utf8", errors="replace") as stream:
+            note = parse(stream.read(16384))
+        desc = note[0].get("description", "") if note else ""
+        if not desc or len(desc) > DESC_MAX or BAD_CHARS.search(desc) or find_secrets(desc):
+            return f"- {name} (invalid description)"
+        return f"- [{name}]({name}.md) — {desc}"
+
+    return GLOBAL_ROW.sub(row, text)
+
+
+def sync(root):
+    idx = root / "MEMORY.md"
+    if idx.is_symlink():
+        raise ValueError("linked index")
+    raw = idx.read_bytes()
+    updated = refresh(root, raw.decode("utf8")).encode()
+    if raw != updated:
+        if b"(invalid description)" in updated:
+            raise ValueError("repair invalid descriptions first")
+        with tempfile.TemporaryDirectory(dir=root) as tmp:
+            path = Path(tmp) / "index"
+            path.write_bytes(updated)
+            if idx.read_bytes() != raw:
+                raise ValueError("concurrent index edit")
+            path.replace(idx)
+    return build(root)
+
+
 def lint(root: Path) -> list[str]:
     errs = []
     for p in iter_notes(root):
@@ -213,6 +261,9 @@ def lint(root: Path) -> list[str]:
             errs.append(f"{rel}: agent はフォルダと一致させる（agents/<名前>/ 配下だけが agent: <名前> を持つ）")
     idx = root / "MEMORY.md"
     if idx.exists():
+        original = idx.read_text(encoding="utf-8-sig")
+        if refresh(root, original) != original:
+            errs.append("MEMORY.md: stale or duplicate; run memory.py sync")
         for label in find_secrets(idx.read_text(encoding="utf-8-sig", errors="replace")):
             errs.append(f"MEMORY.md: {label}らしき文字列（毎セッション注入される）")
         for m in re.finditer(r"\]\(([^)]+\.md)\)", idx.read_text(encoding="utf-8-sig", errors="replace")):
@@ -244,8 +295,12 @@ def add(root: Path, a) -> Path:
         sys.exit(f"エラー: --description は改行・制御文字なしの1行、{DESC_MAX}字以内で書く")
     for label in find_secrets(f"{desc}\n{a.body or ''}"):
         sys.exit(f"エラー: {label}らしき文字列がある。秘密情報は記憶に書かない")
+    if a.is_global and (root / "MEMORY.md").is_symlink():
+        sys.exit("linked global index")
     init_quiet(root)
     folder = root / "agents" / a.agent if a.agent else root
+    if folder.resolve() != root.resolve() / folder.relative_to(root):
+        sys.exit("linked role folder")
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / f"{a.name}.md"
     fm = ["---", f"name: {a.name}", f"description: {desc}", "metadata:",
@@ -283,11 +338,14 @@ def main(argv=None) -> int:
     d = sub.add_parser("add"); d.add_argument("name"); d.add_argument("--type", choices=TYPES, required=True)
     d.add_argument("--description", required=True); d.add_argument("--agent"); d.add_argument("--body")
     d.add_argument("--global", dest="is_global", action="store_true")
+    sub.add_parser("sync")
     a = ap.parse_args(argv)
     root = memory_dir()
 
     if a.cmd == "init":
         init(root)
+    elif a.cmd == "sync":
+        print(f"sync: {sync(root)}")
     elif a.cmd == "build":
         print(f"索引を再構築: {build(root)} 件")
     elif a.cmd == "lint":

@@ -23,7 +23,7 @@ class Verification(unittest.TestCase):
         return run.stdout
 
     def prove(self, expected, goal="file exists"):
-        return self.check_cli(expected, "prove.py", "a", "--limit", "2", "--goal", goal,
+        return self.check_cli(expected, "prove.py", "a", "--exit-only", "--limit", "2", "--goal", goal,
                               "--", sys.executable, "-c",
                               "import os,sys; sys.exit(int(not os.path.isfile('ok')))")
 

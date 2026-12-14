@@ -114,6 +114,9 @@ def main() -> int:
         if idx.exists():
             with idx.open(encoding="utf-8-sig", errors="replace") as stream:
                 text = stream.read(INDEX_LIMIT + 1)
+            from memory import refresh
+            truncated = len(text) > INDEX_LIMIT
+            text = refresh(mem, cut_lines(text, INDEX_LIMIT))
             # 同期フォルダ経由で他者が書き換えうる。終端の区切りを推測できないよう乱数を入れる
             tag = secrets.token_hex(4)
             opening = (f"{NL}### 記憶の索引（{idx}）{NL}"
@@ -123,7 +126,7 @@ def main() -> int:
             fixed = len(NL.join(head + tail)) + len(opening) + len(closing) + len(notice) + 8
             cut = cut_lines(text, min(INDEX_LIMIT, OUTPUT_LIMIT - fixed))
             head.append(f"{opening}{cut.rstrip()}{closing}")
-            if len(cut) < len(text):
+            if truncated or len(cut) < len(text):
                 head.append(notice)
         else:
             head.append(f"⚠ 記憶フォルダ未初期化: \"{py}\" \"{BIN / 'memory.py'}\" init")

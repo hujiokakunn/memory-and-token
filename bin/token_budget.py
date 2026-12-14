@@ -97,9 +97,11 @@ def expand(start: list) -> list:
     return list(seen.values())
 
 
-def measure(cfg: dict, cwd: Path, ceiling: Path | None = None) -> dict:
+def measure(cfg: dict, cwd: Path, ceiling: Path | None = None, agent="claude") -> dict:
     files = []
-    for p, hop in expand(roots(cfg, cwd, ceiling)):
+    from adapters import candidates
+    paths = roots(cfg, cwd, ceiling) if agent == "claude" else candidates(cwd, agent)
+    for p, hop in expand(paths):
         text = COMMENT_RE.sub("", read(p))
         files.append({"path": str(p), "bytes": len(text.encode("utf-8")), "lines": text.count("\n") + (bool(text) and not text.endswith("\n")), "hop": hop})
     total = sum(f["bytes"] for f in files)
@@ -199,19 +201,23 @@ def append(log: Path, rec: dict) -> None:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
+    from adapters import AGENTS
+    ap.add_argument("--agent", choices=AGENTS, default="claude")
     ap.add_argument("--quiet", action="store_true")
     ap.add_argument("--cwd", default=".")
     ap.add_argument("--exclude-session", default="", help="実測の集計から除くセッションID（今始まったセッション）")
     a = ap.parse_args(argv)
     cfg = load_config()
     cwd = Path(a.cwd).resolve()
-    rec = measure(cfg, cwd)
-    log = state_dir(cfg) / "context-budget-log.jsonl"
+    rec = measure(cfg, cwd, agent=a.agent)
+    rec["agent"] = a.agent
+    suffix = "" if a.agent == "claude" else "-" + a.agent
+    log = state_dir(cfg) / f"context-budget-log{suffix}.jsonl"
     prev = previous(log, rec["cwd"])
     append(log, rec)
 
     warns = []
-    budget = int(cfg["budget_bytes"])
+    budget = int(cfg.get("agent_budgets", {}).get(a.agent, cfg["budget_bytes"]))
     if rec["total_bytes"] > budget:
         warns.append(f"常時読込 {rec['total_bytes']:,}B が予算 {budget:,}B を超過")
     if prev and prev["total_bytes"] and \
@@ -222,7 +228,7 @@ def main(argv=None) -> int:
     if long_files:  # 公式の目安は1ファイル200行未満（長いほど守られにくくなる）
         warns.append(f"{max_lines}行超: " + ", ".join(f"{shown_name(f['path'])} {f['lines']}行" for f in long_files[:5]))
     try:  # 実測は補助。台帳が壊れていても推定の警告は出す
-        act = actual_last_session(state_dir(cfg) / "instructions-loaded.jsonl", rec["cwd"], a.exclude_session)
+        act = actual_last_session(state_dir(cfg) / "instructions-loaded.jsonl", rec["cwd"], a.exclude_session) if a.agent == "claude" else None
     except (OSError, ValueError) as e:
         act = None
         warns.append(f"実測の台帳を読めなかった（{type(e).__name__}）")
@@ -246,11 +252,14 @@ def main(argv=None) -> int:
         for f in rec["files"]:
             via = f"  ←@取込{f['hop']}段" if f["hop"] else ""
             print(f"  {f['bytes']:>9,}B {f['lines']:>5}行  {f['path']}{via}")
-        if act:
+        if a.agent != "claude":
+            print(f"{a.agent}: 指示ファイルの静的推定のみ")
+        elif act:
             print(f"実測（前回セッション起動時・InstructionsLoaded）: {act['total_bytes']:,}B / {len(act['files'])} ファイル（{act['ts']}）")
         else:
             print("実測: 記録なし（InstructionsLoaded フック未登録か、登録後にセッションを起動していない。`py bin/install.py`）")
-        print("実際の内訳は Claude Code の `/context` で確認できる（上の推定は静的、実測は起動時に読まれたファイルの合計）。")
+        if a.agent == "claude":
+            print("実際の内訳は Claude Code の `/context` で確認できる（上の推定は静的、実測は起動時に読まれたファイルの合計）。")
     for w in warns:
         print(f"⚠ token-budget: {w}")
     return 0

@@ -1,4 +1,8 @@
-# harness — Claude Code 用 記憶・トークン効率ハーネス
+# harness — 記憶・トークン効率・自律検証
+
+**新規導入は [AGENTS.md](AGENTS.md) から開始してください。** Claude Code、Codex、Gemini、Cursor の接続手順、診断、解除をまとめています。[機能一覧 JSON](capabilities.json) も利用できます。
+
+変更を加えずに動作を確かめるには、ハーネスのルートで `python -B bin/selftest.py` を実行します。個人の記憶を使わず、一時環境で検査します。
 
 置いて1コマンドで使い始められる、**記憶の層設計**と**トークン節約**のハーネス。
 記憶・予算・実験の基本機能の依存は Python 3.9+ の標準ライブラリだけ（SQLite FTS5 trigram で日本語も検索可。非対応環境は LIKE 検索へ自動縮退）。
@@ -219,10 +223,7 @@ PC固有の値は `harness.config.local.json`（git管理外）で上書きす�
 
 ## 他のAI（Codex・Gemini・Cursor 等）で使う
 
-フックは Claude Code 専用。他のAIでは常時読込ファイル（`AGENTS.md` 等）に
-`記憶・トークン規約は <harness>/ENTRY.md を読む。` の1行を足せば、規約と道具はそのまま使える。
-ただし Codex は AGENTS.md の合計を既定 32KiB で打ち切る（2026-10 時点の公式文書）。予算 120,000B のままでは後半が黙って欠けるので、
-`harness.config.local.json` の `budget_bytes` を 32768 に下げて測る。
+[AI 別の導入と予算計測](AGENTS.md) を参照してください。Claude Code 以外の接続はプロジェクト単位です。
 
 ## 共通の不変条件
 

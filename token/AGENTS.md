@@ -43,7 +43,7 @@
 ## 5. 測る
 
 ```
-python bin/token_budget.py
+python bin/token_budget.py --agent codex  # 実行先に合わせて claude / codex / gemini / cursor
 ```
 
 常時読込の指示量（静的な推定）を台帳（`~/.claude-harness/state/context-budget-log.jsonl`）へ記録し、予算超過・急増・200行超のファイルを警告する。
